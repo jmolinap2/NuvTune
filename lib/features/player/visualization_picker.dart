@@ -485,6 +485,17 @@ class _StyleThumbnailPainter extends CustomPainter {
             paint,
           );
         }
+      case VisualizerStyle.spectrumFlight:
+        for (var index = 0; index < 5; index++) {
+          final depth = (index + 1) / 5;
+          final height = size.height * (0.05 + depth * 0.25);
+          for (final side in [-1.0, 1.0]) {
+            final x = center.dx + side * size.width * depth * 0.42;
+            final y = center.dy + depth * size.height * 0.3;
+            canvas.drawLine(Offset(x, y), Offset(x, y - height), paint);
+          }
+        }
+        canvas.drawCircle(center, size.shortestSide * 0.04, paint);
       case VisualizerStyle.aurisDance:
         canvas.drawCircle(
           Offset(center.dx, size.height * 0.38),

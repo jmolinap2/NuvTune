@@ -525,6 +525,9 @@ class _VisualizerPainter extends CustomPainter {
       case VisualizerStyle.cosmicOrbs:
         _paintCosmicOrbs(canvas, size);
         break;
+      case VisualizerStyle.spectrumFlight:
+        _paintSpectrumFlight(canvas, size);
+        break;
       case VisualizerStyle.aurisDance:
         // La rama de widgets sustituye este painter antes de llegar aquí.
         _paintSpectrum(canvas, size);
@@ -603,6 +606,7 @@ class _VisualizerPainter extends CustomPainter {
       VisualizerStyle.prism => 10,
       VisualizerStyle.electricWaves => 14,
       VisualizerStyle.cosmicOrbs => 10,
+      VisualizerStyle.spectrumFlight => 12,
       VisualizerStyle.aurisDance => 0,
       VisualizerStyle.automatic => 20,
     };
@@ -1106,6 +1110,78 @@ class _VisualizerPainter extends CustomPainter {
         );
       }
     }
+  }
+
+  void _paintSpectrumFlight(Canvas canvas, Size size) {
+    final center = Offset(size.width * 0.5, size.height * 0.47);
+    final shortest = size.shortestSide;
+    // Integrar la velocidad evita saltos cuando cambia la densidad del ritmo.
+    final travel = reduceMotion ? 0.0 : dynamics.rotationTurns * 5;
+    final random = math.Random(seed ^ 0x24A8);
+    final starCount = quality == VisualizerQuality.eco ? 36 : 64;
+    for (var i = 0; i < starCount; i++) {
+      final angle = random.nextDouble() * math.pi * 2;
+      final offset = random.nextDouble();
+      final depth = (offset + travel) % 1;
+      final radius = shortest * (0.025 + depth * depth * 0.75);
+      final direction = Offset(math.cos(angle), math.sin(angle));
+      final end = center + direction * radius;
+      final length = shortest * depth * (0.012 + dynamics.rhythmDensity * 0.05);
+      canvas.drawLine(
+        end - direction * length,
+        end,
+        Paint()
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 0.6 + depth * 1.4
+          ..color = _reactiveColor(
+            offset,
+            0.35 + depth * 0.5,
+            alpha: (depth * 0.65).clamp(0.0, 1.0).toDouble(),
+          ),
+      );
+    }
+
+    // Dos filas simétricas de columnas conservan la lectura de frecuencias.
+    final bars = quality == VisualizerQuality.eco ? 18 : 28;
+    for (var i = 0; i < bars; i++) {
+      final position = i / (bars - 1);
+      final depth = (position + travel * 0.2) % 1;
+      final tone = _spectrumAt(position);
+      final x = size.width * (0.10 + depth * 0.37);
+      final y = center.dy + size.height * (0.05 + depth * 0.38);
+      final height = shortest * (0.015 + tone * 0.30) * (0.22 + depth * 0.78);
+      final paint = Paint()
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1 + depth * 3
+        ..color = _reactiveColor(position, tone, alpha: 0.25 + depth * 0.65);
+      for (final side in [-1.0, 1.0]) {
+        final barX = center.dx + side * x;
+        canvas.drawLine(Offset(barX, y), Offset(barX, y - height), paint);
+      }
+    }
+
+    if (hasLiveAnalysis && !reduceMotion) {
+      for (final wave in dynamics.waves) {
+        final radius = shortest * (0.02 + wave.age * 0.7);
+        canvas.drawCircle(
+          center,
+          radius,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = shortest * 0.002
+            ..color = _reactiveColor(
+              0.5,
+              wave.strength,
+              alpha: (1 - wave.age) * wave.strength * 0.35,
+            ),
+        );
+      }
+    }
+    canvas.drawCircle(
+      center,
+      shortest * (0.009 + renderBeatImpulse * 0.006),
+      Paint()..color = _reactiveColor(0.5, dynamics.energy, alpha: 0.75),
+    );
   }
 
   void _paintSpectrum(Canvas canvas, Size size) {

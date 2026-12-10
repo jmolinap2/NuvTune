@@ -36,6 +36,11 @@ enum VisualizerStyle {
     'Auris bailando',
     'La mascota cobra vida con pasos y poses al ritmo de la música',
     Icons.emoji_emotions_rounded,
+  ),
+  spectrumFlight(
+    'Viaje espectral',
+    'Atraviesa un túnel de frecuencias al ritmo de la música',
+    Icons.rocket_launch_rounded,
   );
 
   const VisualizerStyle(this.label, this.description, this.icon);
