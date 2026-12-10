@@ -263,7 +263,8 @@ class _HomeBody extends ConsumerWidget {
   static const _minimumSections = 3;
 }
 
-/// Fila horizontal de artistas, con la inicial dentro de un circulo de acento.
+/// Los artistas con más música en la biblioteca, cada uno con la portada de
+/// uno de sus temas.
 class _ArtistRow extends StatelessWidget {
   const _ArtistRow({required this.artists});
 
@@ -271,71 +272,144 @@ class _ArtistRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (artists.isEmpty) return const SizedBox.shrink();
-    final accent = ThemeScope.of(context).accent;
-    final visible = artists.take(12).toList();
+    final featured =
+        artists
+            .where((artist) => artist.songs.first.hasIdentifiedArtist)
+            .toList()
+          ..sort((a, b) => b.songs.length.compareTo(a.songs.length));
+    if (featured.isEmpty) return const SizedBox.shrink();
+    final visible = featured.take(12).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader(title: AppStrings.homeArtists),
         SizedBox(
-          height: 128,
+          height: _ArtistCard.height,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: Tokens.gutter),
+            padding: const EdgeInsets.symmetric(horizontal: Tokens.space4),
             itemCount: visible.length,
             separatorBuilder: (context, index) =>
                 const SizedBox(width: Tokens.space3),
-            itemBuilder: (context, index) {
-              final artist = visible[index];
-              return SizedBox(
-                width: 84,
-                child: Column(
-                  children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(40),
-                      onTap: () => context.push('/artist/${artist.key}'),
-                      child: Container(
-                        width: 78,
-                        height: 78,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [
-                              accent.start.withValues(alpha: 0.55),
-                              accent.end.withValues(alpha: 0.35),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          artist.title.characters.first.toUpperCase(),
-                          style: const TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: Tokens.space2),
-                    Text(
-                      artist.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              );
-            },
+            itemBuilder: (context, index) =>
+                _ArtistCard(artist: visible[index]),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Tarjeta vertical: la imagen ocupa todo y el nombre va encima, sobre un
+/// oscurecido que lo mantiene legible con cualquier portada.
+class _ArtistCard extends StatelessWidget {
+  const _ArtistCard({required this.artist});
+
+  final SongGroup artist;
+
+  static const width = 144.0;
+  static const height = 188.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(
+      ThemeScope.of(context).corner(Tokens.radiusLarge),
+    );
+
+    return SizedBox(
+      width: width,
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            FittedBox(
+              fit: BoxFit.cover,
+              clipBehavior: Clip.hardEdge,
+              child: CoverArt(
+                song: artist.coverSong,
+                size: height,
+                borderRadius: 0,
+                fallback: _ArtistMonogram(artist: artist),
+              ),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xE6000000)],
+                  stops: [0.42, 1],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(Tokens.space3),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    artist.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: Tokens.space1),
+                  Text(
+                    Formatters.trackCount(artist.songs.length),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => context.push('/artist/${artist.key}'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Imagen de un artista sin portada: su inicial sobre un color propio, estable
+/// porque sale de su identificador.
+class _ArtistMonogram extends StatelessWidget {
+  const _ArtistMonogram({required this.artist});
+
+  final SongGroup artist;
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = (artist.songs.first.artistId * 47 % 360).toDouble();
+    final tone = AccentIdentity.fromCover(
+      HSLColor.fromAHSL(1, hue, 0.6, 0.48).toColor(),
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: tone.compactGradient),
+      child: Align(
+        alignment: const Alignment(0, -0.3),
+        child: Text(
+          artist.title.characters.first.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 64,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
+        ),
+      ),
     );
   }
 }

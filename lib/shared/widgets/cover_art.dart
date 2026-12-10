@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nuvtune/app/theme/theme_scope.dart';
 import 'package:nuvtune/core/platform/music_engine.g.dart';
 import 'package:nuvtune/core/providers.dart';
 import 'package:nuvtune/data/repositories/cover_repository.dart';
@@ -22,6 +23,7 @@ class CoverArt extends ConsumerWidget {
     this.size = 56,
     this.borderRadius = 12,
     this.fallback,
+    this.themedShape = true,
     super.key,
   });
 
@@ -30,10 +32,16 @@ class CoverArt extends ConsumerWidget {
   final double borderRadius;
   final Widget? fallback;
 
+  /// Si las esquinas siguen la superficie del tema. El reproductor fija las
+  /// suyas.
+  final bool themedShape;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = song;
-    final radius = BorderRadius.circular(borderRadius);
+    final radius = BorderRadius.circular(
+      themedShape ? ThemeScope.of(context).corner(borderRadius) : borderRadius,
+    );
 
     if (current == null) {
       return _Placeholder(
@@ -219,9 +227,12 @@ class GroupCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = customPath;
+    final radius = BorderRadius.circular(
+      ThemeScope.of(context).corner(borderRadius),
+    );
     if (path != null && File(path).existsSync()) {
       return ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: radius,
         child: Image.file(
           File(path),
           width: size,
@@ -241,7 +252,7 @@ class GroupCover extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: radius,
         color: scheme.surfaceContainerHigh,
       ),
       alignment: Alignment.center,

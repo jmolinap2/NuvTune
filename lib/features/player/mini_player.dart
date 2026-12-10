@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nuvtune/app/theme/theme_scope.dart';
 import 'package:nuvtune/core/platform/engine_bridge.dart';
 import 'package:nuvtune/features/player/player_controller.dart';
 import 'package:nuvtune/shared/widgets/cover_art.dart';
@@ -29,7 +30,7 @@ class MiniPlayer extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
       child: Material(
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(ThemeScope.of(context).corner(18)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => context.push('/player'),

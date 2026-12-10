@@ -110,20 +110,27 @@ class AppUpdater {
 
   /// Descarga la APK y avisa el avance (0..1). Falla si el tamano no coincide
   /// con el publicado: una descarga truncada nunca llega al instalador.
+  ///
+  /// Si esa compilacion ya se descargo (el usuario cerro el instalador), se
+  /// devuelve sin volver a bajarla. Solo una descarga completa llega a tener
+  /// el nombre definitivo.
   Future<File> download(
     UpdateInfo info, {
     required void Function(double progress) onProgress,
   }) async {
     final dir = Directory('${(await getTemporaryDirectory()).path}/updates');
+    final file = File('${dir.path}/NuvTune-${info.build}.apk');
+    if (file.existsSync()) return file;
+    // Fuera restos de compilaciones anteriores y descargas a medias.
     if (dir.existsSync()) dir.deleteSync(recursive: true);
     dir.createSync(recursive: true);
-    final file = File('${dir.path}/NuvTune-${info.build}.apk');
+    final partial = File('${file.path}.part');
 
     final response = await _http.send(http.Request('GET', info.apkUrl));
     if (response.statusCode != 200) {
       throw HttpException('La descarga respondió ${response.statusCode}');
     }
-    final sink = file.openWrite();
+    final sink = partial.openWrite();
     var received = 0;
     await for (final chunk in response.stream) {
       sink.add(chunk);
@@ -137,6 +144,6 @@ class AppUpdater {
         'Descarga incompleta: $received de ${info.bytes} bytes',
       );
     }
-    return file;
+    return partial.rename(file.path);
   }
 }

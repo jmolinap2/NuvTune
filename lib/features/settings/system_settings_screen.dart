@@ -48,7 +48,7 @@ class SystemSettingsScreen extends StatelessWidget {
             SettingsNavigationRow(
               icon: Icons.info_outline_rounded,
               title: 'Acerca de',
-              subtitle: 'Versión e información técnica de NuvTune.',
+              subtitle: 'Buscar actualizaciones e información de NuvTune.',
               onTap: () => context.push('/settings/system/about'),
             ),
           ],
@@ -251,11 +251,11 @@ class DiagnosticsSettingsScreen extends StatelessWidget {
   );
 }
 
-class AboutSettingsScreen extends StatelessWidget {
+class AboutSettingsScreen extends ConsumerWidget {
   const AboutSettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('Acerca de')),
     body: ListView(
       padding: const EdgeInsets.only(bottom: Tokens.space6),
@@ -271,7 +271,7 @@ class AboutSettingsScreen extends StatelessWidget {
           leading: const Icon(Icons.system_update_rounded),
           title: const Text('Buscar actualizaciones'),
           subtitle: const Text('Cada commit publicado llega por internet'),
-          onTap: () => checkForUpdates(context, manual: true),
+          onTap: () => checkForUpdates(context, ref, manual: true),
         ),
       ],
     ),

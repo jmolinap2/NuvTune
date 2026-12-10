@@ -38,7 +38,9 @@ class SettingsGroup extends StatelessWidget {
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
       color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.72),
-      borderRadius: BorderRadius.circular(Tokens.radiusMedium),
+      borderRadius: BorderRadius.circular(
+        ThemeScope.of(context).corner(Tokens.radiusMedium),
+      ),
       border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
     ),
     child: Column(
@@ -101,8 +103,10 @@ class SettingsFeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = ThemeScope.of(context).accent;
+    final appearance = ThemeScope.of(context);
+    final accent = appearance.accent;
     final featureColor = warm ? const Color(0xFFFF9F43) : accent.middle;
+    final radius = BorderRadius.circular(appearance.corner(Tokens.radiusLarge));
     return Semantics(
       button: true,
       label: '$title. $subtitle',
@@ -110,12 +114,12 @@ class SettingsFeatureCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(Tokens.radiusLarge),
+          borderRadius: radius,
           child: Ink(
             height: 142,
             padding: const EdgeInsets.all(Tokens.space4),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Tokens.radiusLarge),
+              borderRadius: radius,
               border: Border.all(color: featureColor.withValues(alpha: 0.34)),
               gradient: LinearGradient(
                 colors: [
@@ -175,7 +179,9 @@ class SettingsInfoPanel extends StatelessWidget {
     margin: const EdgeInsets.symmetric(horizontal: Tokens.gutter),
     padding: const EdgeInsets.all(Tokens.space4),
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(Tokens.radiusMedium),
+      borderRadius: BorderRadius.circular(
+        ThemeScope.of(context).corner(Tokens.radiusMedium),
+      ),
       color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.46),
       border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
     ),

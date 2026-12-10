@@ -970,6 +970,7 @@ class _FullscreenPlayerPageState extends ConsumerState<_FullscreenPlayerPage>
                   song: song,
                   size: size,
                   borderRadius: 28,
+                  themedShape: false,
                   fallback: const _StaticCoverFallback(),
                 );
               },
@@ -2215,6 +2216,7 @@ class _NowPlayingTabState extends ConsumerState<_NowPlayingTab> {
             song: song,
             size: size,
             borderRadius: 24,
+            themedShape: false,
             fallback: hasArtwork ? null : const _StaticCoverFallback(),
           ),
         ),

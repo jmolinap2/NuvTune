@@ -52,15 +52,19 @@ class Appearance {
     density: density,
   );
 
+  /// Radio de esquina de un componente cuyo radio base es [base].
+  double corner(double base) => base * surface.cornerScale;
+
   /// Aplica los tres ejes de la identidad sobre un tema ya construido.
   ///
   /// El color sigue viniendo de [AppTheme]; aquí se decide lo que distingue a
-  /// una identidad de otra más allá de la paleta: cuánto pesa el texto, cuánto
-  /// aire hay entre elementos y si las tarjetas son de vidrio, planas o de
-  /// papel con sombra.
+  /// una identidad de otra más allá de la paleta: la letra de los títulos,
+  /// cuánto aire hay entre elementos, la forma de las piezas y si las tarjetas
+  /// son de vidrio, planas o de papel con sombra.
   ThemeData applyIdentity(ThemeData base) {
     final text = base.textTheme;
     TextStyle? title(TextStyle? style) => style?.copyWith(
+      fontFamily: typography.titleFont,
       fontSize: style.fontSize == null
           ? null
           : style.fontSize! * typography.scale,
@@ -72,6 +76,15 @@ class Appearance {
           ? null
           : style.fontSize! * typography.scale,
     );
+    RoundedRectangleBorder rounded(double radius) => RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(corner(radius)),
+    );
+    // En vidrio los controles son pastillas; en las otras superficies siguen
+    // la geometría de las tarjetas.
+    final OutlinedBorder control = surface == SurfaceStyle.glass
+        ? const StadiumBorder()
+        : rounded(Tokens.radiusMedium);
+    final controlShape = ButtonStyle(shape: WidgetStatePropertyAll(control));
 
     return base.copyWith(
       visualDensity: density.visualDensity,
@@ -92,11 +105,43 @@ class Appearance {
         labelMedium: body(text.labelMedium),
         labelSmall: body(text.labelSmall),
       ),
+      appBarTheme: base.appBarTheme.copyWith(
+        titleTextStyle: title(base.appBarTheme.titleTextStyle),
+      ),
       cardTheme: base.cardTheme.copyWith(
+        shape: rounded(Tokens.radiusLarge),
         elevation: surface.cardElevation,
         shadowColor: surface == SurfaceStyle.paper
             ? base.colorScheme.shadow.withValues(alpha: 0.28)
             : Colors.transparent,
+      ),
+      dialogTheme: base.dialogTheme.copyWith(
+        shape: rounded(Tokens.radiusXLarge),
+        titleTextStyle: title(base.dialogTheme.titleTextStyle),
+      ),
+      bottomSheetTheme: base.bottomSheetTheme.copyWith(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(corner(Tokens.radiusXLarge)),
+          ),
+        ),
+      ),
+      chipTheme: base.chipTheme.copyWith(shape: control),
+      filledButtonTheme: FilledButtonThemeData(
+        style: controlShape.merge(base.filledButtonTheme.style),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: controlShape.merge(base.outlinedButtonTheme.style),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: controlShape.merge(base.segmentedButtonTheme.style),
+      ),
+      // En plano la pestaña activa se marca solo con el color.
+      navigationBarTheme: base.navigationBarTheme.copyWith(
+        indicatorShape: control,
+        indicatorColor: surface == SurfaceStyle.flat
+            ? Colors.transparent
+            : null,
       ),
     );
   }

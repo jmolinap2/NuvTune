@@ -12,6 +12,7 @@ import 'package:nuvtune/core/providers.dart';
 import 'package:nuvtune/shared/widgets/empty_state.dart';
 import 'package:nuvtune/shared/widgets/glass.dart';
 import 'package:nuvtune/features/settings/personalization_models.dart';
+import 'package:nuvtune/features/update/update_controller.dart';
 import 'package:nuvtune/features/update/update_flow.dart';
 
 final _routerProvider = Provider<GoRouter>((ref) => createRouter());
@@ -73,12 +74,29 @@ class NuvTuneApp extends ConsumerStatefulWidget {
 }
 
 class _NuvTuneAppState extends ConsumerState<NuvTuneApp> {
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    // Un reproductor pasa dias abierto en segundo plano: sin esto, una version
+    // publicada despues del arranque no se veria hasta cerrar la aplicacion.
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        if (ref.read(bootstrapProvider).isReady) {
+          ref.read(pendingUpdateProvider.notifier).check();
+        }
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(bootstrapProvider.notifier).start();
     });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override
@@ -96,7 +114,7 @@ class _NuvTuneAppState extends ConsumerState<NuvTuneApp> {
           // el de su Overlay, que va debajo, sí.
           final navigatorContext = navigatorKey.currentState?.overlay?.context;
           if (navigatorContext != null) {
-            checkForUpdates(navigatorContext, manual: false);
+            checkForUpdates(navigatorContext, ref, manual: false);
           }
         });
       }

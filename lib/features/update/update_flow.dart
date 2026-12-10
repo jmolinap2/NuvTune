@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nuvtune/core/update/app_updater.dart';
+import 'package:nuvtune/features/update/update_controller.dart';
 
 /// Comprueba si hay una version nueva y, si la hay, ofrece instalarla.
 ///
@@ -7,20 +9,16 @@ import 'package:nuvtune/core/update/app_updater.dart';
 /// sin internet o al dia no molesta. Con [manual] verdadero (Ajustes) siempre
 /// responde.
 Future<void> checkForUpdates(
-  BuildContext context, {
+  BuildContext context,
+  WidgetRef ref, {
   required bool manual,
 }) async {
-  final updater = AppUpdater();
-  final result = await updater.check();
+  final result = await ref.read(pendingUpdateProvider.notifier).check();
   if (!context.mounted) return;
 
   switch (result) {
     case UpdateAvailable(:final info):
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _UpdateDialog(updater: updater, info: info),
-      );
+      await showUpdateDialog(context, info);
     case UpToDate():
       if (manual) _toast(context, 'NuvTune está al día');
     case CheckFailed(:final reason):
@@ -28,26 +26,32 @@ Future<void> checkForUpdates(
   }
 }
 
+Future<void> showUpdateDialog(BuildContext context, UpdateInfo info) =>
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _UpdateDialog(info: info),
+    );
+
 void _toast(BuildContext context, String message) => ScaffoldMessenger.of(
   context,
 ).showSnackBar(SnackBar(content: Text(message)));
 
-class _UpdateDialog extends StatefulWidget {
-  const _UpdateDialog({required this.updater, required this.info});
+class _UpdateDialog extends ConsumerStatefulWidget {
+  const _UpdateDialog({required this.info});
 
-  final AppUpdater updater;
   final UpdateInfo info;
 
   @override
-  State<_UpdateDialog> createState() => _UpdateDialogState();
+  ConsumerState<_UpdateDialog> createState() => _UpdateDialogState();
 }
 
-class _UpdateDialogState extends State<_UpdateDialog> {
+class _UpdateDialogState extends ConsumerState<_UpdateDialog> {
   double? _progress;
   String? _error;
 
   Future<void> _start() async {
-    final updater = widget.updater;
+    final updater = ref.read(appUpdaterProvider);
     if (!await updater.canInstall()) {
       // Android exige este permiso una vez; al volver, el usuario toca de nuevo.
       await updater.openInstallSettings();

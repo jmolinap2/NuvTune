@@ -5,6 +5,7 @@ import 'package:nuvtune/app/localization/strings.dart';
 import 'package:nuvtune/core/platform/gift_intent_service.dart';
 import 'package:nuvtune/core/providers.dart';
 import 'package:nuvtune/features/player/mini_player.dart';
+import 'package:nuvtune/features/update/update_controller.dart';
 
 /// Contenedor con la navegacion inferior y el mini reproductor
 /// (requerimiento seccion 12: Inicio | Biblioteca | Listas | Ajustes).
@@ -62,6 +63,7 @@ class _RootShellState extends ConsumerState<RootShell>
 
   @override
   Widget build(BuildContext context) {
+    final hasUpdate = ref.watch(pendingUpdateProvider) != null;
     return Scaffold(
       body: widget.navigationShell,
       bottomNavigationBar: Column(
@@ -71,25 +73,31 @@ class _RootShellState extends ConsumerState<RootShell>
           NavigationBar(
             selectedIndex: widget.navigationShell.currentIndex,
             onDestinationSelected: _onDestinationSelected,
-            destinations: const [
-              NavigationDestination(
+            destinations: [
+              const NavigationDestination(
                 icon: Icon(Icons.home_outlined),
                 selectedIcon: Icon(Icons.home_rounded),
                 label: AppStrings.navHome,
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.library_music_outlined),
                 selectedIcon: Icon(Icons.library_music_rounded),
                 label: AppStrings.navLibrary,
               ),
-              NavigationDestination(
+              const NavigationDestination(
                 icon: Icon(Icons.queue_music_outlined),
                 selectedIcon: Icon(Icons.queue_music_rounded),
                 label: AppStrings.navPlaylists,
               ),
               NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings_rounded),
+                icon: Badge(
+                  isLabelVisible: hasUpdate,
+                  child: const Icon(Icons.settings_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: hasUpdate,
+                  child: const Icon(Icons.settings_rounded),
+                ),
                 label: AppStrings.navSettings,
               ),
             ],

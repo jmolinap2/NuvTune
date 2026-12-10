@@ -27,6 +27,14 @@ enum SurfaceStyle {
     SurfaceStyle.paper => 2,
   };
 
+  /// Cuánto se redondean las esquinas respecto al radio base de cada
+  /// componente: vidrio muy redondeado, plano casi recto, papel suave.
+  double get cornerScale => switch (this) {
+    SurfaceStyle.glass => 1,
+    SurfaceStyle.flat => 0.12,
+    SurfaceStyle.paper => 0.45,
+  };
+
   static SurfaceStyle byId(String? id) =>
       values.firstWhere((value) => value.id == id, orElse: () => glass);
 }
@@ -42,6 +50,14 @@ enum TypographyStyle {
   final String id;
   final String label;
   final String description;
+
+  /// Familia de los títulos. El texto corrido se queda en Space Grotesk;
+  /// `monospace` y `serif` son las familias genéricas de Android.
+  String get titleFont => switch (this) {
+    TypographyStyle.expressive => Tokens.fontFamily,
+    TypographyStyle.minimal => 'monospace',
+    TypographyStyle.editorial => 'serif',
+  };
 
   /// Factor sobre el tamaño base. Se mantiene cerca de 1 a propósito: pasado
   /// ese margen la interfaz deja de caber en pantallas estrechas.

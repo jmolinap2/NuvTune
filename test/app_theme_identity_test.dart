@@ -38,6 +38,19 @@ void main() {
       expect(combinations.length, AppThemeIdentity.values.length);
     });
 
+    test('cada identidad se distingue por la forma y la letra', () {
+      // Cambiar solo colores hacia que los temas se sintieran el mismo.
+      const identities = AppThemeIdentity.values;
+      expect(
+        identities.map((identity) => identity.surface.cornerScale).toSet(),
+        hasLength(identities.length),
+      );
+      expect(
+        identities.map((identity) => identity.typography.titleFont).toSet(),
+        hasLength(identities.length),
+      );
+    });
+
     test('Paper Loft es la identidad clara y las otras oscuras', () {
       expect(AppThemeIdentity.paperLoft.brightness, Brightness.light);
       expect(AppThemeIdentity.nebulaGlass.brightness, Brightness.dark);

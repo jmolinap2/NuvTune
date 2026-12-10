@@ -10,6 +10,8 @@ import 'package:nuvtune/features/library/library_controller.dart';
 import 'package:nuvtune/features/settings/auris_guide.dart';
 import 'package:nuvtune/features/settings/player_control_layout.dart';
 import 'package:nuvtune/features/settings/settings_components.dart';
+import 'package:nuvtune/features/update/update_controller.dart';
+import 'package:nuvtune/features/update/update_flow.dart';
 
 /// Panel principal de Ajustes. Las opciones editables viven en pantallas
 /// temáticas para que información, acciones y preferencias no se mezclen.
@@ -20,6 +22,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(settingsProvider);
     final library = ref.watch(libraryProvider);
+    final update = ref.watch(pendingUpdateProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -46,6 +49,20 @@ class SettingsScreen extends ConsumerWidget {
           return ListView(
             padding: const EdgeInsets.only(bottom: Tokens.space6),
             children: [
+              if (update != null) ...[
+                const SettingsSectionLabel('Actualización disponible'),
+                SettingsGroup(
+                  children: [
+                    SettingsNavigationRow(
+                      icon: Icons.system_update_rounded,
+                      title: 'Instalar NuvTune ${update.name}',
+                      subtitle: 'Compilación ${update.build} · ${update.message}',
+                      onTap: () => showUpdateDialog(context, update),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Tokens.space3),
+              ],
               const AurisGuide(),
               // Dos grupos: lo que cambia cómo se ve, y todo lo demás. Cada
               // destino responde a una intención distinta del usuario, para
@@ -322,10 +339,10 @@ const _settingsDestinations = <_SettingsDestination>[
   ),
   _SettingsDestination(
     title: 'Acerca de',
-    subtitle: 'Versión e información técnica de NuvTune',
+    subtitle: 'Versión, actualizaciones e información técnica de NuvTune',
     route: '/settings/system/about',
     icon: Icons.info_outline_rounded,
-    keywords: ['versión', 'acerca'],
+    keywords: ['versión', 'acerca', 'actualizar', 'actualización'],
   ),
 ];
 
