@@ -12,6 +12,7 @@ class DancingAuris extends StatefulWidget {
     required this.isPlaying,
     required this.energy,
     required this.beatImpulse,
+    required this.rhythmTurns,
     required this.size,
     super.key,
   });
@@ -20,6 +21,9 @@ class DancingAuris extends StatefulWidget {
   final bool isPlaying;
   final double energy;
   final double beatImpulse;
+
+  /// Avance ligado a la velocidad de la canción: acelera el baile.
+  final double rhythmTurns;
   final double size;
 
   @override
@@ -82,7 +86,7 @@ class _DancingAurisState extends State<DancingAuris>
           animation: _clock,
           builder: (context, _) => _AurisPoseAtlas(
             size: widget.size,
-            phase: _clock.value,
+            phase: _dancePhase(_clock.value, widget.rhythmTurns),
             energy: widget.energy,
             beatImpulse: widget.beatImpulse,
             mood: mood,
@@ -93,6 +97,10 @@ class _DancingAurisState extends State<DancingAuris>
   }
 }
 
+/// Ciclo base del género más los pasos extra que pide la velocidad real.
+double _dancePhase(double clock, double rhythmTurns) =>
+    (clock + rhythmTurns * 8) % 1;
+
 /// Visualizador completo de Auris. El mismo rig se escala al escenario.
 class AurisDanceVisualizer extends StatefulWidget {
   const AurisDanceVisualizer({
@@ -101,6 +109,7 @@ class AurisDanceVisualizer extends StatefulWidget {
     required this.reduceMotion,
     required this.energy,
     required this.beatImpulse,
+    required this.rhythmTurns,
     super.key,
   });
 
@@ -109,6 +118,7 @@ class AurisDanceVisualizer extends StatefulWidget {
   final bool reduceMotion;
   final double energy;
   final double beatImpulse;
+  final double rhythmTurns;
 
   @override
   State<AurisDanceVisualizer> createState() => _AurisDanceVisualizerState();
@@ -194,7 +204,7 @@ class _AurisDanceVisualizerState extends State<AurisDanceVisualizer>
               Center(
                 child: _AurisPoseAtlas(
                   size: size,
-                  phase: _clock.value,
+                  phase: _dancePhase(_clock.value, widget.rhythmTurns),
                   energy: widget.energy,
                   beatImpulse: widget.beatImpulse,
                   mood: mood,

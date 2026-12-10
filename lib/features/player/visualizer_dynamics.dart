@@ -103,7 +103,7 @@ class VisualizerDynamicsState {
     required this.particleIntensity,
     required this.rhythmDensity,
     required this.rotationTurns,
-    required List<({double age, double strength})> waves,
+    required List<({int bornMicros, double age, double strength})> waves,
     required List<double> spectrum,
     required List<double> peaks,
   }) : waves = List.unmodifiable(waves),
@@ -141,7 +141,9 @@ class VisualizerDynamicsState {
   final double particleIntensity;
   final double rhythmDensity;
   final double rotationTurns;
-  final List<({double age, double strength})> waves;
+
+  /// Golpes recientes. `bornMicros` identifica cada uno mientras envejece.
+  final List<({int bornMicros, double age, double strength})> waves;
 
   final List<double> spectrum;
   final List<double> peaks;
@@ -257,7 +259,11 @@ class VisualizerDynamicsEngine {
       waves: [
         for (final beat in _beatEvents)
           if (nowMicros - beat.time < 700000)
-            (age: (nowMicros - beat.time) / 700000, strength: beat.strength),
+            (
+              bornMicros: beat.time,
+              age: (nowMicros - beat.time) / 700000,
+              strength: beat.strength,
+            ),
       ],
       spectrum: _spectrum,
       peaks: _peakLevels,
@@ -298,12 +304,10 @@ class VisualizerDynamicsEngine {
     final density = (_beatEvents.length / 9).clamp(0.0, 1.0).toDouble();
     final smoothing = 1 - math.exp(-deltaSeconds * 1.8);
     _rhythmDensity += (density - _rhythmDensity) * smoothing;
-    _rotationTurns =
-        (_rotationTurns +
-            deltaSeconds *
-                (0.012 + _rhythmDensity * 0.10) *
-                config.rhythmScale) %
-        1;
+    // Acumulado sin reiniciar: cada estilo lo multiplica por su propio factor
+    // y una vuelta a cero provocaría un salto visible.
+    _rotationTurns +=
+        deltaSeconds * (0.012 + _rhythmDensity * 0.10) * config.rhythmScale;
   }
 
   double _elapsedSeconds(int nowMicros) {

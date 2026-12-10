@@ -224,6 +224,9 @@ class _ReactiveAudioVisualizerState
                         reduceMotion: _reduceMotion,
                         energy: dynamics.energy,
                         beatImpulse: dynamics.beatImpulse,
+                        rhythmTurns: _reduceMotion
+                            ? 0
+                            : dynamics.rotationTurns,
                       )
                     : CustomPaint(
                         painter: _VisualizerPainter(
@@ -272,6 +275,9 @@ class _ReactiveAudioVisualizerState
                         isPlaying: widget.isPlaying,
                         energy: dynamics.energy,
                         beatImpulse: dynamics.beatImpulse,
+                        rhythmTurns: _reduceMotion
+                            ? 0
+                            : dynamics.rotationTurns,
                       ),
                     ),
                   ],
@@ -492,6 +498,23 @@ class _VisualizerPainter extends CustomPainter {
 
   double get renderBeatImpulse =>
       dynamics.beatImpulse * (reduceMotion ? 0.28 : tuning.motionScale);
+
+  /// Avance ligado a la velocidad de la canción, común a todos los estilos.
+  double get rhythmTurns => reduceMotion ? 0 : dynamics.rotationTurns;
+
+  /// Fuerza en `position` (0 = origen, 1 = borde) del frente que cada golpe
+  /// lanza hacia fuera.
+  double _waveFront(double position) {
+    if (!hasLiveAnalysis || reduceMotion) return 0;
+    var strongest = 0.0;
+    for (final wave in dynamics.waves) {
+      final distance = (position - wave.age * 1.4).abs();
+      final value =
+          math.max(0.0, 1 - distance * 5) * (1 - wave.age) * wave.strength;
+      strongest = math.max(strongest, value);
+    }
+    return strongest;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -936,6 +959,7 @@ class _VisualizerPainter extends CustomPainter {
             math.sin(phase * 2) * (0.1 + dynamics.mid * 0.42) +
             math.sin(phase * 6) * renderBeatImpulse * 0.1) *
         motion;
+    final rhythmSpin = rhythmTurns * math.pi * 4 * direction;
     final strands = switch ((quality, fullCanvas)) {
       (VisualizerQuality.eco, true) => 6,
       (VisualizerQuality.eco, false) => 5,
@@ -1026,13 +1050,15 @@ class _VisualizerPainter extends CustomPainter {
         final angle =
             baseAngle +
             orbitalTurn * (0.52 + band * 0.48) +
+            rhythmSpin +
             (band - 0.5) * dynamics.mid * 1.15 +
             vortex +
             angularJitter;
         final radialPulse =
             1 +
             dynamics.bass * (0.07 + 0.13 * math.sin(baseAngle - phase * 2)) +
-            renderBeatImpulse * (0.04 + tone * 0.1);
+            renderBeatImpulse * (0.04 + tone * 0.1) +
+            _waveFront(band) * 0.24;
         final trebleRipple =
             math.sin(baseAngle * (17 + strand % 4) - phase * 8) *
             shortest *
@@ -1221,9 +1247,11 @@ class _VisualizerPainter extends CustomPainter {
       final ambientFlutter = hasLiveAnalysis
           ? 1.0
           : 0.94 + math.sin(phase * 2.1 + index * 0.37) * 0.06;
+      final pulse = _waveFront((x - 0.5).abs() * 2);
       final height =
           size.height *
-          (0.022 + shapedTone * heightScale * ambientFlutter).clamp(0.0, 0.72);
+          (0.022 + shapedTone * heightScale * ambientFlutter + pulse * 0.09)
+              .clamp(0.0, 0.72);
       final left = gap + index * (barWidth + gap);
       final top = baseline - height;
       highestBar = math.min(highestBar, top);
@@ -1381,6 +1409,7 @@ class _VisualizerPainter extends CustomPainter {
     // El marcador de pico vive por encima de la barra, así que en «por fila»
     // le toca el color de esa altura y en «por columna» el de su propio pico.
     fillThrough(peaks, 0.98, highlight: true);
+    _paintBaselinePulses(canvas, size, baseline);
 
     final maxParticles = particleBudget(fullCanvas ? 34 : 22);
     final ambientParticles = hasLiveAnalysis ? 0 : 3;
@@ -1415,6 +1444,30 @@ class _VisualizerPainter extends CustomPainter {
     }
   }
 
+  /// Cada golpe sale del centro de la base y corre hacia ambos lados.
+  void _paintBaselinePulses(Canvas canvas, Size size, double baseline) {
+    if (!hasLiveAnalysis || reduceMotion) return;
+    final paint = Paint()
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = math.max(2.0, size.shortestSide * 0.01)
+      ..blendMode = BlendMode.plus;
+    for (final wave in dynamics.waves) {
+      final reach = wave.age * 1.4;
+      if (reach > 1) continue;
+      paint.color = _peakColor(reach, wave.strength).withValues(
+        alpha: ((1 - wave.age) * wave.strength).clamp(0.0, 1.0),
+      );
+      for (final side in [-1.0, 1.0]) {
+        final head = size.width * (0.5 + side * reach * 0.5);
+        canvas.drawLine(
+          Offset(head - side * size.width * 0.07, baseline + 2),
+          Offset(head, baseline + 2),
+          paint,
+        );
+      }
+    }
+  }
+
   void _paintElectricWaves(Canvas canvas, Size size) {
     final fullCanvas = immersive || size.width > size.height * 1.18;
     final strandCount = switch ((quality, fullCanvas)) {
@@ -1438,7 +1491,8 @@ class _VisualizerPainter extends CustomPainter {
             math.sin(phase * 2) * (0.12 + dynamics.mid * 0.44) +
             math.sin(phase * 3) * dynamics.bass * 0.22 +
             math.sin(phase * 7) * renderBeatImpulse * 0.1) *
-        visualMotion;
+            visualMotion +
+        rhythmTurns * math.pi * 2 * direction;
 
     canvas.save();
 
@@ -1586,7 +1640,48 @@ class _VisualizerPainter extends CustomPainter {
     );
 
     _paintElectricSparks(canvas, size, shader, fullCanvas, orbitAngle);
+    _paintElectricDischarges(canvas, size);
     canvas.restore();
+  }
+
+  /// Un rayo quebrado desde el centro por cada golpe reciente.
+  void _paintElectricDischarges(Canvas canvas, Size size) {
+    if (!hasLiveAnalysis || reduceMotion) return;
+    final center = size.center(Offset.zero);
+    for (final wave in dynamics.waves) {
+      if (wave.age > 0.32) continue;
+      final random = math.Random(seed ^ wave.bornMicros);
+      final angle = random.nextDouble() * math.pi * 2;
+      final direction = Offset(math.cos(angle), math.sin(angle));
+      final normal = Offset(-direction.dy, direction.dx);
+      final reach =
+          size.shortestSide * 0.62 * math.min(1.0, 0.35 + wave.age * 5);
+      final bolt = Path()..moveTo(center.dx, center.dy);
+      for (var step = 1; step <= 8; step++) {
+        final jag = (random.nextDouble() - 0.5) * size.shortestSide * 0.09;
+        final point = center + direction * (reach * step / 8) + normal * jag;
+        bolt.lineTo(point.dx, point.dy);
+      }
+      final alpha = ((1 - wave.age / 0.32) * wave.strength).clamp(0.0, 1.0);
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..blendMode = BlendMode.plus;
+      canvas.drawPath(
+        bolt,
+        paint
+          ..strokeWidth = size.shortestSide * 0.018
+          ..color = _peakColor(0.7, wave.strength).withValues(
+            alpha: alpha * 0.3,
+          ),
+      );
+      canvas.drawPath(
+        bolt,
+        paint
+          ..strokeWidth = size.shortestSide * 0.004
+          ..color = _peakColor(0.9, 1).withValues(alpha: alpha),
+      );
+    }
   }
 
   ({Path path, Offset peakPoint}) _electricWaveGeometry({
@@ -1615,6 +1710,7 @@ class _VisualizerPainter extends CustomPainter {
     final strandPhase = signedPosition * 1.72 + strand * 0.29;
     final peakStep = ((0.34 + strandPosition * 0.32) * steps).round();
     var peakPoint = center;
+    final rush = rhythmTurns * math.pi * 10;
     final baseAmplitude =
         size.height *
         (fullCanvas ? 0.22 : 0.18) *
@@ -1637,11 +1733,13 @@ class _VisualizerPainter extends CustomPainter {
       final broad = math.sin(
         normalized * math.pi * (2.15 + strandPosition * 0.72) +
             phase * (0.66 + strandPosition * 0.16) +
+            rush +
             strandPhase,
       );
       final fold = math.sin(
         normalized * math.pi * (5.2 + dynamics.mid * 2.6) -
             phase * (0.94 + strandPosition * 0.11) -
+            rush -
             strandPhase * 0.6,
       );
       final shimmer = math.sin(
@@ -1846,7 +1944,26 @@ class _VisualizerPainter extends CustomPainter {
     _paintCosmicStars(canvas, size, camera, fullCanvas);
     _paintCosmicTunnel(canvas, size, camera, fullCanvas);
     _paintTravellingOrbs(canvas, size, camera, fullCanvas);
+    _paintCosmicShockwaves(canvas, size, camera);
     canvas.restore();
+  }
+
+  void _paintCosmicShockwaves(Canvas canvas, Size size, Offset camera) {
+    if (!hasLiveAnalysis || reduceMotion) return;
+    for (final wave in dynamics.waves) {
+      canvas.drawCircle(
+        camera,
+        size.shortestSide * (0.04 + wave.age * 0.75),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = size.shortestSide * 0.012 * (1 - wave.age)
+          ..color = _cosmicColor(
+            wave.strength,
+            alpha: (1 - wave.age) * wave.strength * 0.5,
+          )
+          ..blendMode = BlendMode.plus,
+      );
+    }
   }
 
   void _paintCosmicNebula(Canvas canvas, Size size, Offset camera) {
@@ -2014,11 +2131,12 @@ class _VisualizerPainter extends CustomPainter {
     final centerPath = Path();
     final positivePath = Path();
     final travellingPhase =
-        phase *
         direction *
-        (speed * (0.08 + visualActivity * 0.92) +
-            dynamics.bass * 0.34 +
-            renderBeatImpulse * 0.5);
+        (phase *
+                (speed * (0.08 + visualActivity * 0.92) +
+                    dynamics.bass * 0.34 +
+                    renderBeatImpulse * 0.5) +
+            rhythmTurns * math.pi * 6);
     final roll =
         baseAngle +
         math.sin(phase * (1 + ribbon % 2) + depthPhase) *
@@ -2135,7 +2253,8 @@ class _VisualizerPainter extends CustomPainter {
           speed * (0.08 + visualActivity * 0.92) +
           dynamics.bass * 0.7 +
           renderBeatImpulse * 1.25;
-      final depth = (baseDepth + time * reactiveSpeed) % 1.0;
+      final depth =
+          (baseDepth + time * reactiveSpeed + rhythmTurns * 6) % 1.0;
       final previousDepth = math.max(
         0.0,
         depth -
@@ -2204,7 +2323,8 @@ class _VisualizerPainter extends CustomPainter {
               time *
                   (cycles * (0.12 + visualActivity * 0.88) +
                       dynamics.bass * 0.24 +
-                      renderBeatImpulse * 0.5)) %
+                      renderBeatImpulse * 0.5) +
+              rhythmTurns * 3) %
           1.0;
       final orbSpectrum = _spectrumAt(orb / math.max(1, orbCount - 1));
       final orbPeak = _peakAt(orb / math.max(1, orbCount - 1));
