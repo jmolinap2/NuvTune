@@ -414,7 +414,10 @@ class _StyleThumbnailPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = background);
+    canvas.drawColor(
+      style == VisualizerStyle.spectrumFlight ? Colors.black : background,
+      BlendMode.src,
+    );
     final paint = Paint()
       ..shader = LinearGradient(
         colors: [primary, secondary],

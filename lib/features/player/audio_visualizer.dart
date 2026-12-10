@@ -496,8 +496,12 @@ class _VisualizerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    _paintBackdrop(canvas, size);
-    if (immersive) _paintImmersiveAtmosphere(canvas, size);
+    if (style == VisualizerStyle.spectrumFlight) {
+      canvas.drawColor(Colors.black, BlendMode.src);
+    } else {
+      _paintBackdrop(canvas, size);
+      if (immersive) _paintImmersiveAtmosphere(canvas, size);
+    }
     switch (style) {
       case VisualizerStyle.automatic:
         // Inalcanzable en la práctica: `resolveFor(seed)` en
@@ -606,7 +610,7 @@ class _VisualizerPainter extends CustomPainter {
       VisualizerStyle.prism => 10,
       VisualizerStyle.electricWaves => 14,
       VisualizerStyle.cosmicOrbs => 10,
-      VisualizerStyle.spectrumFlight => 12,
+      VisualizerStyle.spectrumFlight => 0,
       VisualizerStyle.aurisDance => 0,
       VisualizerStyle.automatic => 20,
     };
