@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nuvtune/app/theme/app_theme_identity.dart';
 import 'package:nuvtune/app/theme/theme_scope.dart';
 import 'package:nuvtune/core/platform/music_engine.g.dart';
 import 'package:nuvtune/core/providers.dart';
@@ -32,24 +33,27 @@ class CoverArt extends ConsumerWidget {
   final double borderRadius;
   final Widget? fallback;
 
-  /// Si las esquinas siguen la superficie del tema. El reproductor fija las
-  /// suyas.
+  /// Si la forma sigue la superficie del tema. El reproductor fija la suya.
   final bool themedShape;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final current = song;
-    final radius = BorderRadius.circular(
-      themedShape ? ThemeScope.of(context).corner(borderRadius) : borderRadius,
+    final art = _art(context, ref);
+    if (themedShape) {
+      return _ThemedFrame(size: size, radius: borderRadius, child: art);
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(borderRadius),
+      child: art,
     );
+  }
+
+  /// La imagen cuadrada, sin recortar: la forma la pone quien la enmarca.
+  Widget _art(BuildContext context, WidgetRef ref) {
+    final current = song;
 
     if (current == null) {
-      return _Placeholder(
-        size: size,
-        borderRadius: radius,
-        letter: null,
-        fallback: fallback,
-      );
+      return _Placeholder(size: size, letter: null, fallback: fallback);
     }
 
     final customCovers =
@@ -59,22 +63,18 @@ class CoverArt extends ConsumerWidget {
         customCovers[CoverRepository.albumTarget(current.albumId)];
 
     if (customPath != null && File(customPath).existsSync()) {
-      return ClipRRect(
-        borderRadius: radius,
-        child: Image.file(
-          File(customPath),
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          cacheWidth: _cacheDimension(context),
-        ),
+      return Image.file(
+        File(customPath),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        cacheWidth: _cacheDimension(context),
       );
     }
 
     if (!current.hasCover) {
       return _Placeholder(
         size: size,
-        borderRadius: radius,
         letter: _initialOf(current),
         fallback: fallback,
       );
@@ -83,7 +83,6 @@ class CoverArt extends ConsumerWidget {
     return _EmbeddedCover(
       song: current,
       size: size,
-      borderRadius: radius,
       requestSize: _requestSize(),
       fallback: fallback,
     );
@@ -108,14 +107,12 @@ class _EmbeddedCover extends ConsumerWidget {
   const _EmbeddedCover({
     required this.song,
     required this.size,
-    required this.borderRadius,
     required this.requestSize,
     this.fallback,
   });
 
   final Song song;
   final double size;
-  final BorderRadius borderRadius;
   final int requestSize;
   final Widget? fallback;
 
@@ -133,20 +130,16 @@ class _EmbeddedCover extends ConsumerWidget {
               ? _Placeholder(
                   key: const ValueKey('cover-placeholder'),
                   size: size,
-                  borderRadius: borderRadius,
                   letter: CoverArt._initialOf(song),
                   fallback: fallback,
                 )
-              : ClipRRect(
+              : Image.memory(
+                  bytes,
                   key: ValueKey('cover-${song.id}-$requestSize'),
-                  borderRadius: borderRadius,
-                  child: Image.memory(
-                    bytes,
-                    width: size,
-                    height: size,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: true,
-                  ),
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
                 ),
         );
       },
@@ -157,31 +150,25 @@ class _EmbeddedCover extends ConsumerWidget {
 class _Placeholder extends StatelessWidget {
   const _Placeholder({
     required this.size,
-    required this.borderRadius,
     required this.letter,
     this.fallback,
     super.key,
   });
 
   final double size;
-  final BorderRadius borderRadius;
   final String? letter;
   final Widget? fallback;
 
   @override
   Widget build(BuildContext context) {
     if (fallback != null) {
-      return ClipRRect(
-        borderRadius: borderRadius,
-        child: SizedBox.square(dimension: size, child: fallback),
-      );
+      return SizedBox.square(dimension: size, child: fallback);
     }
     final scheme = Theme.of(context).colorScheme;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        borderRadius: borderRadius,
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -207,6 +194,84 @@ class _Placeholder extends StatelessWidget {
   }
 }
 
+/// Recorta y enmarca una portada según la superficie del tema.
+class _ThemedFrame extends StatelessWidget {
+  const _ThemedFrame({
+    required this.size,
+    required this.radius,
+    required this.child,
+  });
+
+  final double size;
+  final double radius;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = ThemeScope.of(context).surface;
+    final scheme = Theme.of(context).colorScheme;
+    final clipped = ClipPath(
+      clipper: ShapeBorderClipper(shape: surface.coverShape(radius)),
+      child: child,
+    );
+
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: ShapeDecoration(
+          shape: surface.coverShape(
+            radius,
+            side: surface.outline(scheme.primary, scheme.onSurface),
+          ),
+        ),
+        child: surface == SurfaceStyle.vinyl
+            ? CustomPaint(
+                foregroundPainter: _DiscPainter(
+                  hole: scheme.surface,
+                  rim: scheme.primary,
+                ),
+                child: clipped,
+              )
+            : clipped,
+      ),
+    );
+  }
+}
+
+/// Surcos y agujero central que convierten una portada redonda en un disco.
+class _DiscPainter extends CustomPainter {
+  const _DiscPainter({required this.hole, required this.rim});
+
+  final Color hole;
+  final Color rim;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2;
+    final groove = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = Colors.black.withValues(alpha: 0.32);
+    for (final factor in const [0.62, 0.76, 0.9]) {
+      canvas.drawCircle(center, radius * factor, groove);
+    }
+    canvas.drawCircle(center, radius * 0.16, Paint()..color = hole);
+    canvas.drawCircle(
+      center,
+      radius * 0.16,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = rim,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DiscPainter old) => old.hole != hole || old.rim != rim;
+}
+
 /// Portada de un grupo (album, artista, carpeta) o de una lista.
 class GroupCover extends StatelessWidget {
   const GroupCover({
@@ -227,12 +292,10 @@ class GroupCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = customPath;
-    final radius = BorderRadius.circular(
-      ThemeScope.of(context).corner(borderRadius),
-    );
     if (path != null && File(path).existsSync()) {
-      return ClipRRect(
-        borderRadius: radius,
+      return _ThemedFrame(
+        size: size,
+        radius: borderRadius,
         child: Image.file(
           File(path),
           width: size,
@@ -248,15 +311,13 @@ class GroupCover extends StatelessWidget {
     }
 
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: radius,
+    return _ThemedFrame(
+      size: size,
+      radius: borderRadius,
+      child: ColoredBox(
         color: scheme.surfaceContainerHigh,
+        child: Icon(icon, size: size * 0.4, color: scheme.onSurfaceVariant),
       ),
-      alignment: Alignment.center,
-      child: Icon(icon, size: size * 0.4, color: scheme.onSurfaceVariant),
     );
   }
 }

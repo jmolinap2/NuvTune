@@ -36,12 +36,10 @@ class SettingsGroup extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.symmetric(horizontal: Tokens.gutter),
     clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(
+    decoration: ThemeScope.of(context).panel(
+      Theme.of(context).colorScheme,
+      radius: Tokens.radiusMedium,
       color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.72),
-      borderRadius: BorderRadius.circular(
-        ThemeScope.of(context).corner(Tokens.radiusMedium),
-      ),
-      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
     ),
     child: Column(
       children: [
@@ -106,7 +104,13 @@ class SettingsFeatureCard extends StatelessWidget {
     final appearance = ThemeScope.of(context);
     final accent = appearance.accent;
     final featureColor = warm ? const Color(0xFFFF9F43) : accent.middle;
-    final radius = BorderRadius.circular(appearance.corner(Tokens.radiusLarge));
+    final surface = appearance.surface;
+    final scheme = Theme.of(context).colorScheme;
+    final side = surface.outline(
+      scheme.primary,
+      scheme.onSurface,
+      plain: BorderSide(color: featureColor.withValues(alpha: 0.34)),
+    );
     return Semantics(
       button: true,
       label: '$title. $subtitle',
@@ -114,13 +118,12 @@ class SettingsFeatureCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: radius,
+          customBorder: surface.shape(Tokens.radiusLarge),
           child: Ink(
             height: 142,
             padding: const EdgeInsets.all(Tokens.space4),
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(color: featureColor.withValues(alpha: 0.34)),
+            decoration: ShapeDecoration(
+              shape: surface.shape(Tokens.radiusLarge, side: side),
               gradient: LinearGradient(
                 colors: [
                   featureColor.withValues(alpha: 0.20),
@@ -178,12 +181,10 @@ class SettingsInfoPanel extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.symmetric(horizontal: Tokens.gutter),
     padding: const EdgeInsets.all(Tokens.space4),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(
-        ThemeScope.of(context).corner(Tokens.radiusMedium),
-      ),
+    decoration: ThemeScope.of(context).panel(
+      Theme.of(context).colorScheme,
+      radius: Tokens.radiusMedium,
       color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.46),
-      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,

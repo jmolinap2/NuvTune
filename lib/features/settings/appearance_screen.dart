@@ -875,13 +875,20 @@ class _IdentityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = identity.accent;
+    final surface = identity.surface;
+    final typography = identity.typography;
+    final outline = surface.outline(
+      accent.middle,
+      identity.previewText,
+      plain: BorderSide(color: identity.previewText.withValues(alpha: 0.14)),
+    );
     return Semantics(
       button: true,
       selected: selected,
       label: '${identity.name}. ${identity.tags.join(", ")}',
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(Tokens.radiusLarge),
+        customBorder: surface.shape(Tokens.radiusLarge),
         child: AnimatedContainer(
           duration: ThemeScope.of(context).motion.scale(
             Tokens.durationFast,
@@ -890,14 +897,13 @@ class _IdentityCard extends StatelessWidget {
           curve: ThemeScope.of(context).motion.curve,
           width: 208,
           padding: const EdgeInsets.all(Tokens.space3),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(Tokens.radiusLarge),
+          decoration: ShapeDecoration(
             color: identity.previewBackground,
-            border: Border.all(
-              color: selected
-                  ? accent.middle
-                  : identity.previewText.withValues(alpha: 0.14),
-              width: selected ? 2 : 1,
+            shape: surface.shape(
+              Tokens.radiusLarge,
+              side: selected
+                  ? BorderSide(color: accent.middle, width: 3)
+                  : outline,
             ),
           ),
           child: Column(
@@ -907,12 +913,16 @@ class _IdentityCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      identity.name,
+                      typography.uppercaseSections
+                          ? identity.name.toUpperCase()
+                          : identity.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: accent.middle,
-                        fontWeight: FontWeight.w700,
+                        fontFamily: typography.titleFont,
+                        fontStyle: typography.titleSlant,
+                        fontWeight: typography.titleWeight,
                       ),
                     ),
                   ),
@@ -928,9 +938,13 @@ class _IdentityCard extends StatelessWidget {
               // Miniatura del reproductor: es donde más se nota la identidad.
               Container(
                 padding: const EdgeInsets.all(Tokens.space2),
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: identity.previewSurface,
-                  borderRadius: BorderRadius.circular(Tokens.radiusMedium),
+                  shape: surface.shape(
+                    Tokens.radiusMedium,
+                    side: surface.outline(accent.middle, identity.previewText),
+                  ),
+                  shadows: surface.shadows(accent.middle, identity.previewText),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -940,9 +954,9 @@ class _IdentityCard extends StatelessWidget {
                         Container(
                           width: 26,
                           height: 26,
-                          decoration: BoxDecoration(
+                          decoration: ShapeDecoration(
                             gradient: accent.compactGradient,
-                            borderRadius: BorderRadius.circular(6),
+                            shape: surface.coverShape(8),
                           ),
                         ),
                         const SizedBox(width: Tokens.space2),

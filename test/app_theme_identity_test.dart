@@ -42,19 +42,22 @@ void main() {
       // Cambiar solo colores hacia que los temas se sintieran el mismo.
       const identities = AppThemeIdentity.values;
       expect(
-        identities.map((identity) => identity.surface.cornerScale).toSet(),
+        identities.map((identity) => identity.surface).toSet(),
         hasLength(identities.length),
       );
       expect(
-        identities.map((identity) => identity.typography.titleFont).toSet(),
+        identities.map((identity) => identity.typography).toSet(),
         hasLength(identities.length),
       );
     });
 
-    test('Paper Loft es la identidad clara y las otras oscuras', () {
-      expect(AppThemeIdentity.paperLoft.brightness, Brightness.light);
-      expect(AppThemeIdentity.nebulaGlass.brightness, Brightness.dark);
-      expect(AppThemeIdentity.amoledMono.brightness, Brightness.dark);
+    test('solo Paper Loft y Cartel Pop son claras', () {
+      expect(
+        AppThemeIdentity.values.where(
+          (identity) => identity.brightness == Brightness.light,
+        ),
+        [AppThemeIdentity.paperLoft, AppThemeIdentity.posterPop],
+      );
     });
 
     test('AMOLED Mono usa negro absoluto', () {

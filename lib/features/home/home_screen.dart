@@ -285,10 +285,16 @@ class _ArtistRow extends StatelessWidget {
       children: [
         const SectionHeader(title: AppStrings.homeArtists),
         SizedBox(
-          height: _ArtistCard.height,
+          // El margen inferior deja sitio a la sombra de las tarjetas.
+          height: _ArtistCard.height + Tokens.space2,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: Tokens.space4),
+            padding: const EdgeInsets.fromLTRB(
+              Tokens.space4,
+              0,
+              Tokens.space4,
+              Tokens.space2,
+            ),
             itemCount: visible.length,
             separatorBuilder: (context, index) =>
                 const SizedBox(width: Tokens.space3),
@@ -313,70 +319,86 @@ class _ArtistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(
-      ThemeScope.of(context).corner(Tokens.radiusLarge),
-    );
+    final surface = ThemeScope.of(context).surface;
+    final scheme = Theme.of(context).colorScheme;
+    final shape = surface.shape(Tokens.radiusLarge);
 
     return SizedBox(
       width: width,
-      child: ClipRRect(
-        borderRadius: radius,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            FittedBox(
-              fit: BoxFit.cover,
-              clipBehavior: Clip.hardEdge,
-              child: CoverArt(
-                song: artist.coverSong,
-                size: height,
-                borderRadius: 0,
-                fallback: _ArtistMonogram(artist: artist),
-              ),
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: shape,
+          shadows: surface.shadows(scheme.primary, scheme.onSurface),
+        ),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: ShapeDecoration(
+            shape: surface.shape(
+              Tokens.radiusLarge,
+              side: surface.outline(scheme.primary, scheme.onSurface),
             ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xE6000000)],
-                  stops: [0.42, 1],
+          ),
+          child: ClipPath(
+            clipper: ShapeBorderClipper(shape: shape),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                FittedBox(
+                  fit: BoxFit.cover,
+                  clipBehavior: Clip.hardEdge,
+                  child: CoverArt(
+                    song: artist.coverSong,
+                    size: height,
+                    borderRadius: 0,
+                    themedShape: false,
+                    fallback: _ArtistMonogram(artist: artist),
+                  ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(Tokens.space3),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    artist.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: Colors.white,
-                      height: 1.2,
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xE6000000)],
+                      stops: [0.42, 1],
                     ),
                   ),
-                  const SizedBox(height: Tokens.space1),
-                  Text(
-                    Formatters.trackCount(artist.songs.length),
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.white70,
-                    ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(Tokens.space3),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        artist.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: Tokens.space1),
+                      Text(
+                        Formatters.trackCount(artist.songs.length),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => context.push('/artist/${artist.key}'),
+                  ),
+                ),
+              ],
             ),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => context.push('/artist/${artist.key}'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -24,107 +24,117 @@ class MiniPlayer extends ConsumerWidget {
     if (song == null) return const SizedBox.shrink();
 
     final scheme = Theme.of(context).colorScheme;
+    final surface = ThemeScope.of(context).surface;
     final controller = ref.read(playbackProvider.notifier);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-      child: Material(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(ThemeScope.of(context).corner(18)),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.push('/player'),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: height - 3,
-                child: Dismissible(
-                  key: ValueKey('mini-${song.id}'),
-                  // Arrastrar cambia de pista en lugar de descartar el widget.
-                  confirmDismiss: (direction) async {
-                    if (direction == DismissDirection.endToStart) {
-                      controller.skipNext();
-                    } else {
-                      controller.skipPrevious();
-                    }
-                    return false;
-                  },
-                  background: const _SwipeHint(
-                    icon: Icons.skip_previous_rounded,
-                    alignment: Alignment.centerLeft,
-                  ),
-                  secondaryBackground: const _SwipeHint(
-                    icon: Icons.skip_next_rounded,
-                    alignment: Alignment.centerRight,
-                  ),
-                  child: Row(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Hero(
-                          tag: 'now-playing-cover-${song.id}',
-                          child: CoverArt(
-                            song: song,
-                            size: 48,
-                            borderRadius: 10,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: surface.shape(18),
+          shadows: surface.shadows(scheme.primary, scheme.onSurface),
+        ),
+        child: Material(
+          color: scheme.surfaceContainerHigh,
+          shape: surface.shape(
+            18,
+            side: surface.outline(scheme.primary, scheme.onSurface),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => context.push('/player'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: height - 3,
+                  child: Dismissible(
+                    key: ValueKey('mini-${song.id}'),
+                    // Arrastrar cambia de pista en lugar de descartar el widget.
+                    confirmDismiss: (direction) async {
+                      if (direction == DismissDirection.endToStart) {
+                        controller.skipNext();
+                      } else {
+                        controller.skipPrevious();
+                      }
+                      return false;
+                    },
+                    background: const _SwipeHint(
+                      icon: Icons.skip_previous_rounded,
+                      alignment: Alignment.centerLeft,
+                    ),
+                    secondaryBackground: const _SwipeHint(
+                      icon: Icons.skip_next_rounded,
+                      alignment: Alignment.centerRight,
+                    ),
+                    child: Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Hero(
+                            tag: 'now-playing-cover-${song.id}',
+                            child: CoverArt(
+                              song: song,
+                              size: 48,
+                              borderRadius: 10,
+                            ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              song.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              song.displayArtist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: scheme.onSurfaceVariant,
+                              const SizedBox(height: 2),
+                              Text(
+                                song.displayArtist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        onPressed: controller.skipPrevious,
-                        icon: const Icon(Icons.skip_previous_rounded),
-                        tooltip: 'Anterior',
-                      ),
-                      IconButton(
-                        onPressed: controller.togglePlayPause,
-                        icon: Icon(
-                          state.isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 30,
+                        IconButton(
+                          onPressed: controller.skipPrevious,
+                          icon: const Icon(Icons.skip_previous_rounded),
+                          tooltip: 'Anterior',
                         ),
-                        tooltip: state.isPlaying ? 'Pausar' : 'Reproducir',
-                      ),
-                      IconButton(
-                        onPressed: controller.skipNext,
-                        icon: const Icon(Icons.skip_next_rounded),
-                        tooltip: 'Siguiente',
-                      ),
-                      const SizedBox(width: 4),
-                    ],
+                        IconButton(
+                          onPressed: controller.togglePlayPause,
+                          icon: Icon(
+                            state.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 30,
+                          ),
+                          tooltip: state.isPlaying ? 'Pausar' : 'Reproducir',
+                        ),
+                        IconButton(
+                          onPressed: controller.skipNext,
+                          icon: const Icon(Icons.skip_next_rounded),
+                          tooltip: 'Siguiente',
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const _MiniProgressBar(),
-            ],
+                const _MiniProgressBar(),
+              ],
+            ),
           ),
         ),
       ),

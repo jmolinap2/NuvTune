@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nuvtune/app/theme/theme_scope.dart';
 
 /// Estado vacio con una accion opcional. Se usa en todas las listas para que la
 /// aplicacion nunca muestre una pantalla en blanco sin explicacion.
@@ -92,11 +93,10 @@ class SectionHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-              ),
+              ThemeScope.of(context).typography.uppercaseSections
+                  ? title.toUpperCase()
+                  : title,
+              style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
           if (actionLabel != null && onAction != null)

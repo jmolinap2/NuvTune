@@ -52,19 +52,38 @@ class Appearance {
     density: density,
   );
 
-  /// Radio de esquina de un componente cuyo radio base es [base].
-  double corner(double base) => base * surface.cornerScale;
+  /// Fondo de un panel con la forma, el borde y la sombra de la superficie.
+  ShapeDecoration panel(
+    ColorScheme scheme, {
+    required double radius,
+    required Color color,
+  }) {
+    final shadows = surface.shadows(scheme.primary, scheme.onSurface);
+    return ShapeDecoration(
+      // Con sombra detrás el relleno es opaco, o la sombra se transparenta.
+      color: shadows.isEmpty ? color : Color.alphaBlend(color, scheme.surface),
+      shape: surface.shape(
+        radius,
+        side: surface.outline(
+          scheme.primary,
+          scheme.onSurface,
+          plain: BorderSide(color: scheme.outlineVariant),
+        ),
+      ),
+      shadows: shadows,
+    );
+  }
 
   /// Aplica los tres ejes de la identidad sobre un tema ya construido.
   ///
   /// El color sigue viniendo de [AppTheme]; aquí se decide lo que distingue a
   /// una identidad de otra más allá de la paleta: la letra de los títulos,
-  /// cuánto aire hay entre elementos, la forma de las piezas y si las tarjetas
-  /// son de vidrio, planas o de papel con sombra.
+  /// cuánto aire hay entre elementos y la forma y el material de las piezas.
   ThemeData applyIdentity(ThemeData base) {
     final text = base.textTheme;
     TextStyle? title(TextStyle? style) => style?.copyWith(
       fontFamily: typography.titleFont,
+      fontStyle: typography.titleSlant,
       fontSize: style.fontSize == null
           ? null
           : style.fontSize! * typography.scale,
@@ -76,15 +95,27 @@ class Appearance {
           ? null
           : style.fontSize! * typography.scale,
     );
-    RoundedRectangleBorder rounded(double radius) => RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(corner(radius)),
+    final outline = surface.outline(
+      base.colorScheme.primary,
+      base.colorScheme.onSurface,
     );
-    // En vidrio los controles son pastillas; en las otras superficies siguen
-    // la geometría de las tarjetas.
-    final OutlinedBorder control = surface == SurfaceStyle.glass
-        ? const StadiumBorder()
-        : rounded(Tokens.radiusMedium);
+    final OutlinedBorder control = switch (surface) {
+      SurfaceStyle.glass || SurfaceStyle.vinyl => const StadiumBorder(),
+      SurfaceStyle.flat ||
+      SurfaceStyle.paper ||
+      SurfaceStyle.neon ||
+      SurfaceStyle.poster => surface.shape(Tokens.radiusMedium),
+    };
     final controlShape = ButtonStyle(shape: WidgetStatePropertyAll(control));
+    final ShapeBorder indicator = switch (surface) {
+      SurfaceStyle.vinyl => const CircleBorder(),
+      SurfaceStyle.neon ||
+      SurfaceStyle.poster => surface.shape(Tokens.radiusMedium, side: outline),
+      SurfaceStyle.glass || SurfaceStyle.flat || SurfaceStyle.paper => control,
+    };
+    final sheetRadius = BorderRadius.vertical(
+      top: Radius.circular(surface.corner(Tokens.radiusXLarge)),
+    );
 
     return base.copyWith(
       visualDensity: density.visualDensity,
@@ -109,22 +140,20 @@ class Appearance {
         titleTextStyle: title(base.appBarTheme.titleTextStyle),
       ),
       cardTheme: base.cardTheme.copyWith(
-        shape: rounded(Tokens.radiusLarge),
+        shape: surface.shape(Tokens.radiusLarge, side: outline),
         elevation: surface.cardElevation,
         shadowColor: surface == SurfaceStyle.paper
             ? base.colorScheme.shadow.withValues(alpha: 0.28)
             : Colors.transparent,
       ),
       dialogTheme: base.dialogTheme.copyWith(
-        shape: rounded(Tokens.radiusXLarge),
+        shape: surface.shape(Tokens.radiusXLarge, side: outline),
         titleTextStyle: title(base.dialogTheme.titleTextStyle),
       ),
       bottomSheetTheme: base.bottomSheetTheme.copyWith(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(corner(Tokens.radiusXLarge)),
-          ),
-        ),
+        shape: surface == SurfaceStyle.neon
+            ? BeveledRectangleBorder(borderRadius: sheetRadius)
+            : RoundedRectangleBorder(borderRadius: sheetRadius),
       ),
       chipTheme: base.chipTheme.copyWith(shape: control),
       filledButtonTheme: FilledButtonThemeData(
@@ -138,7 +167,7 @@ class Appearance {
       ),
       // En plano la pestaña activa se marca solo con el color.
       navigationBarTheme: base.navigationBarTheme.copyWith(
-        indicatorShape: control,
+        indicatorShape: indicator,
         indicatorColor: surface == SurfaceStyle.flat
             ? Colors.transparent
             : null,

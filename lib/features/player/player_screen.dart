@@ -1574,6 +1574,7 @@ class _ImmersivePlayerBackgroundState
                             song: widget.song,
                             size: 480,
                             borderRadius: 0,
+                            themedShape: false,
                             fallback: widget.animateFallback
                                 ? ReactiveAudioVisualizer(
                                     song: widget.song,
