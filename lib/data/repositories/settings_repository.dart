@@ -22,6 +22,23 @@ class SettingsRepository {
     return row ?? await _ensureRow();
   }
 
+  /// Ajuste visual independiente de los controles globales de movimiento.
+  Stream<int> watchVisualizerRhythm() => _database
+      .customSelect(
+        'SELECT COALESCE((SELECT level FROM visualizer_rhythm WHERE id = 0), 1) AS level',
+        readsFrom: {_database.appSettings},
+      )
+      .watchSingle()
+      .map((row) => row.read<int>('level'));
+
+  Future<void> saveVisualizerRhythm(int level) async {
+    await _database.customUpdate(
+      'INSERT INTO visualizer_rhythm (id, level) VALUES (0, ?) ON CONFLICT(id) DO UPDATE SET level = excluded.level',
+      variables: [Variable.withInt(level)],
+      updates: {_database.appSettings},
+    );
+  }
+
   /// Registra el momento del ultimo escaneo completo.
   Future<void> markScanned() =>
       update(AppSettingsCompanion(lastScanAt: Value(DateTime.now())));

@@ -82,6 +82,28 @@ class SettingsMutationController extends Notifier<SettingsMutationState> {
     }
   }
 
+  Future<void> saveVisualizerRhythm(int level) async {
+    final revision = state.revision + 1;
+    state = SettingsMutationState(
+      status: SettingsSaveStatus.saving,
+      revision: revision,
+    );
+    try {
+      await ref.read(settingsRepositoryProvider).saveVisualizerRhythm(level);
+      state = SettingsMutationState(
+        status: SettingsSaveStatus.saved,
+        revision: revision,
+      );
+      unawaited(_returnToIdle(revision));
+    } catch (error) {
+      state = SettingsMutationState(
+        status: SettingsSaveStatus.error,
+        message: 'No se pudo guardar el ritmo',
+        revision: revision,
+      );
+    }
+  }
+
   void clearError() {
     if (state.status == SettingsSaveStatus.error) {
       state = SettingsMutationState(revision: state.revision);

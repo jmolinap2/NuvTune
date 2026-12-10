@@ -13,6 +13,7 @@ import 'package:nuvtune/features/player/dancing_auris.dart';
 import 'package:nuvtune/features/player/visualizer_color_map.dart';
 import 'package:nuvtune/features/player/visualizer_dynamics.dart';
 import 'package:nuvtune/features/player/visualizer_quality.dart';
+import 'package:nuvtune/features/player/visualizer_rhythm.dart';
 import 'package:nuvtune/features/player/visualizer_motion_tuning.dart';
 import 'package:nuvtune/features/player/visualizer_style.dart';
 import 'package:nuvtune/features/settings/settings_mutation_controller.dart';
@@ -150,7 +151,10 @@ class _ReactiveAudioVisualizerState
     final reduceMotion = _systemReduceMotion || _userReduceEffects;
     final forceEco = reduceMotion || powerState.shouldReduceEffects;
     final quality = forceEco ? VisualizerQuality.eco : requestedQuality;
-    _configureDynamics(quality.bandCount, motion);
+    final rhythm =
+        ref.watch(visualizerRhythmProvider).valueOrNull ??
+        VisualizerRhythm.normal;
+    _configureDynamics(quality.bandCount, motion, rhythm);
     if (_reduceMotion != reduceMotion) {
       _reduceMotion = reduceMotion;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -280,10 +284,14 @@ class _ReactiveAudioVisualizerState
     );
   }
 
-  void _configureDynamics(int bandCount, MotionPreferences motion) {
+  void _configureDynamics(
+    int bandCount,
+    MotionPreferences motion,
+    VisualizerRhythm rhythm,
+  ) {
     final key =
         '${motion.effectiveSmoothness}:'
-        '${motion.effectiveBeatResponse}:${motion.effectiveIntensity}';
+        '${motion.effectiveBeatResponse}:${motion.effectiveIntensity}:${rhythm.index}';
     if (_engineBandCount == bandCount && _engineMotionKey == key) return;
     _engineBandCount = bandCount;
     _engineMotionKey = key;
@@ -304,13 +312,16 @@ class _ReactiveAudioVisualizerState
     _dynamicsEngine = VisualizerDynamicsEngine(
       config: VisualizerDynamicsConfig(
         bandCount: bandCount,
-        attack: (0.55 * responsiveness).clamp(0.0, 1.0).toDouble(),
-        release: (0.12 / smoothness).clamp(0.01, 1.0).toDouble(),
+        attack: (0.72 * responsiveness * rhythm.scale)
+            .clamp(0.0, 1.0)
+            .toDouble(),
+        release: (0.30 * smoothness * rhythm.scale).clamp(0.01, 1.0).toDouble(),
+        rhythmScale: rhythm.scale,
         levelBoost: responsiveness,
         bassBoost: responsiveness,
         midBoost: 0.92 + (responsiveness - 0.82) * 0.45,
         trebleBoost: 0.9 + (responsiveness - 0.82) * 0.35,
-        beatImpulseDuration: Duration(milliseconds: (160 * smoothness).round()),
+        beatImpulseDuration: Duration(milliseconds: (160 / smoothness).round()),
       ),
     );
     _lastDynamics = null;
@@ -638,13 +649,28 @@ class _VisualizerPainter extends CustomPainter {
     // que resonaba en su sitio en vez de un espectro radial vivo.
     final baseRadius = shortest * (fullCanvas ? 0.18 : 0.175);
     final innerRadius = baseRadius + shortest * renderBeatImpulse * 0.035;
+    if (hasLiveAnalysis && !reduceMotion) {
+      for (final wave in dynamics.waves) {
+        final age = wave.age.clamp(0.0, 1.0).toDouble();
+        final speed = 0.18 + dynamics.rhythmDensity * 0.12;
+        final alpha = (1 - age) * wave.strength * 0.42;
+        canvas.drawCircle(
+          center,
+          innerRadius + shortest * speed * age,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = shortest * (0.0035 - age * 0.002)
+            ..color = _reactiveColor(0.35, wave.strength, alpha: alpha),
+        );
+      }
+    }
     final direction = seed.isEven ? 1.0 : -1.0;
     final rotationAngle = reduceMotion
         ? 0.0
-        : elapsedSeconds *
+        : dynamics.rotationTurns *
                   math.pi *
                   2 *
-                  tuning.rotationTurnsPerSecond *
+                  tuning.motionScale *
                   direction +
               renderBeatImpulse * 0.16 * direction;
     // El aro de referencia necesita más trazos que bandas analíticas para

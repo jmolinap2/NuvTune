@@ -554,7 +554,7 @@ class NuvTuneDatabase extends _$NuvTuneDatabase {
   NuvTuneDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   /// Las migraciones solo agregan; nunca reescriben lo existente, de modo que
   /// una instalacion previa conserva favoritos, listas, historial y cola.
@@ -587,7 +587,12 @@ class NuvTuneDatabase extends _$NuvTuneDatabase {
   ///   algoritmo con datos del telefono real.
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (migrator) => migrator.createAll(),
+    onCreate: (migrator) async {
+      await migrator.createAll();
+      await customStatement(
+        'CREATE TABLE visualizer_rhythm (id INTEGER PRIMARY KEY CHECK (id = 0), level INTEGER NOT NULL DEFAULT 1)',
+      );
+    },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
         await migrator.createTable(enhancementState);
@@ -777,6 +782,11 @@ class NuvTuneDatabase extends _$NuvTuneDatabase {
       }
       if (from < 23) {
         await migrator.addColumn(appSettings, appSettings.screenWakeMode);
+      }
+      if (from < 24) {
+        await customStatement(
+          'CREATE TABLE visualizer_rhythm (id INTEGER PRIMARY KEY CHECK (id = 0), level INTEGER NOT NULL DEFAULT 1)',
+        );
       }
     },
   );

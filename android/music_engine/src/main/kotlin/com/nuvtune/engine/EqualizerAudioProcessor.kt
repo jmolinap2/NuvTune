@@ -264,8 +264,11 @@ internal class EqualizerAudioProcessor : BaseAudioProcessor() {
         smoothedMid = smooth(smoothedMid, mid, 0.38)
         smoothedTreble = smooth(smoothedTreble, treble, 0.32)
 
-        bassEnvelope = smooth(bassEnvelope, bass, 0.12)
-        val transient = ((bass - bassEnvelope * 1.16) * 5.5).coerceIn(0.0, 1.0)
+        // Comparar energía sin recortar conserva los transitorios incluso cuando
+        // la ganancia visual satura el valor de graves.
+        val transient = ((rawBass - bassEnvelope * 1.10) / (bassEnvelope + 0.025) * 1.8)
+            .coerceIn(0.0, 1.0)
+        bassEnvelope = smooth(bassEnvelope, rawBass, 0.12)
         beatPulse = max(transient, beatPulse * 0.55)
 
         analysisListener?.invoke(
@@ -665,8 +668,8 @@ internal class EqualizerAudioProcessor : BaseAudioProcessor() {
         private const val SPECTRUM_PEAK_DECAY = 0.975
         private const val SPECTRUM_NOISE_FLOOR = 0.0006
         private const val SPECTRUM_COMPRESSION = 0.72
-        private const val SPECTRUM_ATTACK = 0.58
-        private const val SPECTRUM_RELEASE = 0.2
+        private const val SPECTRUM_ATTACK = 0.78
+        private const val SPECTRUM_RELEASE = 0.55
 
         /** Bandas de octava ISO. */
         private val frequencies10 = doubleArrayOf(

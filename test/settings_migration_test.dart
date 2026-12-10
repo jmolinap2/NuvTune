@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nuvtune/data/db/database.dart';
+import 'package:nuvtune/data/repositories/settings_repository.dart';
 
 void main() {
   test('migración 10 a 15 conserva ajustes y añade personalización', () async {
@@ -48,6 +49,11 @@ void main() {
     expect(settings.visualizerColorSource, 'cover');
     expect(settings.visualizerRandomColors, isFalse);
     expect(settings.lyricsAnimationStyle, 'soft');
+    final repository = SettingsRepository(database);
+    expect(await repository.watchVisualizerRhythm().first, 1);
+    await repository.saveVisualizerRhythm(3);
+    expect(await repository.watchVisualizerRhythm().first, 3);
+    expect((await repository.settings()).motionSmoothness, 2);
     final playlist = await database.select(database.playlists).getSingle();
     expect(playlist.name, 'Sin perder');
     expect(playlist.giftId, isNull);

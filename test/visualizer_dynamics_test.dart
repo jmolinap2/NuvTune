@@ -236,6 +236,30 @@ void main() {
       },
     );
 
+    test('tracks consecutive hits once each and lets the rhythm settle', () {
+      final engine = VisualizerDynamicsEngine();
+      var state = engine.update(frame(), 0);
+      for (var i = 0; i < 12; i++) {
+        final time = 100000 + i * 125000;
+        state = engine.update(frame(beat: 1), time);
+        // A repeated render of the same native frame is not another hit.
+        state = engine.update(frame(beat: 1), time + 16000);
+        engine.update(frame(beat: 0), time + 60000);
+      }
+      expect(state.waves.length, greaterThan(1));
+      expect(state.waves.length, lessThanOrEqualTo(6));
+      expect(state.rhythmDensity, greaterThan(0.5));
+      final turn = state.rotationTurns;
+      state = engine.update(frame(), 6000000);
+      expect(state.waves, isEmpty);
+      expect(state.rhythmDensity, lessThan(0.01));
+      expect(state.rotationTurns, isNot(turn));
+      engine.reset();
+      state = engine.update(frame(), 6100000);
+      expect(state.waves, isEmpty);
+      expect(state.rhythmDensity, 0);
+    });
+
     test('resamples every spectrum to 64 immutable bands', () {
       final engine = VisualizerDynamicsEngine(
         config: const VisualizerDynamicsConfig(attack: 1, release: 1),

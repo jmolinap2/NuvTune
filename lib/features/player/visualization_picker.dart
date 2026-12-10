@@ -7,6 +7,9 @@ import 'package:nuvtune/app/theme/design_tokens.dart';
 import 'package:nuvtune/core/providers.dart';
 import 'package:nuvtune/data/db/database.dart';
 import 'package:nuvtune/features/player/player_visual_scene.dart';
+import 'package:nuvtune/features/player/player_controller.dart';
+import 'package:nuvtune/features/player/audio_visualizer.dart';
+import 'package:nuvtune/features/player/visualizer_rhythm.dart';
 import 'package:nuvtune/features/player/visualizer_style.dart';
 import 'package:nuvtune/features/lyrics/lyrics_animation_style.dart';
 import 'package:nuvtune/features/settings/settings_mutation_controller.dart';
@@ -38,6 +41,10 @@ class _VisualizationPickerSheet extends ConsumerWidget {
     final style = VisualizerStyle.fromIndex(settings.playerVisualizerStyle);
     final mutation = ref.read(settingsMutationProvider.notifier);
     final scheme = Theme.of(context).colorScheme;
+    final playback = ref.watch(playbackProvider);
+    final rhythm =
+        ref.watch(visualizerRhythmProvider).valueOrNull ??
+        VisualizerRhythm.normal;
 
     return SafeArea(
       child: DraggableScrollableSheet(
@@ -66,6 +73,35 @@ class _VisualizationPickerSheet extends ConsumerWidget {
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: Tokens.space4),
+            if (scene.showsVisualizer) ...[
+              Text('Ritmo', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: Tokens.space2),
+              Wrap(
+                spacing: Tokens.space2,
+                children: [
+                  for (final option in VisualizerRhythm.values)
+                    ChoiceChip(
+                      label: Text(option.label),
+                      selected: rhythm == option,
+                      onSelected: (_) =>
+                          mutation.saveVisualizerRhythm(option.index),
+                    ),
+                ],
+              ),
+              if (playback.currentSong != null) ...[
+                const SizedBox(height: Tokens.space2),
+                LayoutBuilder(
+                  builder: (context, constraints) => ReactiveAudioVisualizer(
+                    song: playback.currentSong!,
+                    size: constraints.maxWidth,
+                    height: 150,
+                    borderRadius: Tokens.radiusMedium,
+                    isPlaying: playback.isPlaying,
+                  ),
+                ),
+              ],
+              const SizedBox(height: Tokens.space4),
+            ],
             if (onOpenFullscreen != null) ...[
               FilledButton.icon(
                 onPressed: () async {

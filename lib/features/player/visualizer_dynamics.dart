@@ -25,6 +25,7 @@ class VisualizerDynamicsConfig {
     this.peakHold = const Duration(milliseconds: 100),
     this.peakDecay = 0.94,
     this.beatImpulseDuration = const Duration(milliseconds: 160),
+    this.rhythmScale = 1,
   }) : assert(bandCount > 0),
        assert(attack >= 0 && attack <= 1),
        assert(release >= 0 && release <= 1),
@@ -44,7 +45,8 @@ class VisualizerDynamicsConfig {
                  trebleEnergyWeight >
              0,
        ),
-       assert(peakDecay >= 0 && peakDecay < 1);
+       assert(peakDecay >= 0 && peakDecay < 1),
+       assert(rhythmScale > 0);
 
   /// Cantidad estable de bandas entregadas a todos los painters.
   final int bandCount;
@@ -77,6 +79,7 @@ class VisualizerDynamicsConfig {
 
   /// Tiempo máximo que tarda un impulso aislado de intensidad 1 en apagarse.
   final Duration beatImpulseDuration;
+  final double rhythmScale;
 }
 
 /// Interpretación musical compartida por todos los estilos del visualizador
@@ -98,9 +101,13 @@ class VisualizerDynamicsState {
     required this.glow,
     required this.hue,
     required this.particleIntensity,
+    required this.rhythmDensity,
+    required this.rotationTurns,
+    required List<({double age, double strength})> waves,
     required List<double> spectrum,
     required List<double> peaks,
-  }) : spectrum = List<double>.unmodifiable(spectrum),
+  }) : waves = List.unmodifiable(waves),
+       spectrum = List<double>.unmodifiable(spectrum),
        peaks = List<double>.unmodifiable(peaks);
 
   /// Energía común, con pesos level/bass/mid/treble de 38/30/20/12 %.
@@ -132,6 +139,9 @@ class VisualizerDynamicsState {
 
   /// Intensidad común de partículas derivada de energía, agudos y beat.
   final double particleIntensity;
+  final double rhythmDensity;
+  final double rotationTurns;
+  final List<({double age, double strength})> waves;
 
   final List<double> spectrum;
   final List<double> peaks;
@@ -161,6 +171,11 @@ class VisualizerDynamicsEngine {
   double _treble = 0;
   double _beatImpulse = 0;
   int? _lastTickMicros;
+  final List<({int time, double strength})> _beatEvents = [];
+  double _previousBeat = 0;
+  double _rhythmDensity = 0;
+  double _rotationTurns = 0;
+  int? _lastBeatMicros;
 
   VisualizerDynamicsState update(AudioAnalysisFrame frame, int nowMicros) {
     final previousTickMicros = _lastTickMicros;
@@ -202,7 +217,12 @@ class VisualizerDynamicsEngine {
       );
     }
 
-    _beatImpulse = _nextBeatImpulse(targetBeat, _beatImpulse, deltaSeconds);
+    _beatImpulse = _nextBeatImpulse(
+      _normalize(targetBeat * config.rhythmScale),
+      _beatImpulse,
+      deltaSeconds,
+    );
+    _advanceRhythm(targetBeat, nowMicros, deltaSeconds);
     _advancePeaks(
       targetSpectrum: targetSpectrum,
       nowMicros: nowMicros,
@@ -232,6 +252,13 @@ class VisualizerDynamicsEngine {
       glow: glow,
       hue: hue,
       particleIntensity: particleIntensity,
+      rhythmDensity: _rhythmDensity,
+      rotationTurns: _rotationTurns,
+      waves: [
+        for (final beat in _beatEvents)
+          if (nowMicros - beat.time < 700000)
+            (age: (nowMicros - beat.time) / 700000, strength: beat.strength),
+      ],
       spectrum: _spectrum,
       peaks: _peakLevels,
     );
@@ -246,11 +273,37 @@ class VisualizerDynamicsEngine {
     _treble = 0;
     _beatImpulse = 0;
     _lastTickMicros = null;
+    _beatEvents.clear();
+    _previousBeat = 0;
+    _rhythmDensity = 0;
+    _rotationTurns = 0;
+    _lastBeatMicros = null;
     for (var index = 0; index < config.bandCount; index++) {
       _spectrum[index] = 0;
       _peakLevels[index] = 0;
       _peakHoldUntilMicros[index] = 0;
     }
+  }
+
+  void _advanceRhythm(double beat, int nowMicros, double deltaSeconds) {
+    // Un flanco, no cada cuadro que conserva el mismo pulso nativo.
+    if (beat >= 0.16 &&
+        beat > _previousBeat + 0.10 &&
+        (_lastBeatMicros == null || nowMicros - _lastBeatMicros! >= 80000)) {
+      _beatEvents.add((time: nowMicros, strength: beat));
+      _lastBeatMicros = nowMicros;
+    }
+    _previousBeat = beat;
+    _beatEvents.removeWhere((event) => nowMicros - event.time > 3000000);
+    final density = (_beatEvents.length / 9).clamp(0.0, 1.0).toDouble();
+    final smoothing = 1 - math.exp(-deltaSeconds * 1.8);
+    _rhythmDensity += (density - _rhythmDensity) * smoothing;
+    _rotationTurns =
+        (_rotationTurns +
+            deltaSeconds *
+                (0.012 + _rhythmDensity * 0.10) *
+                config.rhythmScale) %
+        1;
   }
 
   double _elapsedSeconds(int nowMicros) {
